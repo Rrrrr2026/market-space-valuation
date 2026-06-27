@@ -1,0 +1,17 @@
+{
+  "name": "valuation-research-agent",
+  "version": "1.0.0",
+  "description": "后端代理：联网研究公司并产出市场空间估值参数",
+  "main": "agent_server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node agent_server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5"
+  }
+}

@@ -1,0 +1,23 @@
+# --- secrets: NEVER commit your API key ---
+anthropic_key.txt
+*.key
+.env
+.env.*
+
+# --- node ---
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# --- python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# --- os / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>市场空间估值器 · 研究 Agent</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --card:#ffffff; --ink:#23231f; --ink2:#5f5e58; --ink3:#8a897f;
+    --line:#e4e2d8; --line2:#d3d1c7;
+    --rev:#6E62D6; --rev-bg:#EEEDFE; --rev-ink:#3C3489;
+    --prof:#1D9E75; --prof-bg:#E1F5EE; --prof-ink:#0F6E56;
+    --amber:#BA7517; --amber-bg:#FAEEDA; --track:#ece9e0;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1d1c1a; --card:#262523; --ink:#ece9e0; --ink2:#b4b2a9; --ink3:#888780;
+      --line:#3a3934; --line2:#4a4944;
+      --rev:#9088e6; --rev-bg:#2a2752; --rev-ink:#cecbf6;
+      --prof:#4fc09a; --prof-bg:#103a30; --prof-ink:#9fe1cb;
+      --amber:#e0a14a; --amber-bg:#3a2c12; --track:#33322d;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
+  h1{font-size:21px;font-weight:600;margin:0 0 4px}
+  .sub{color:var(--ink2);font-size:13.5px;margin:0 0 18px}
+
+  /* ===== agent bar ===== */
+  .agent{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:20px}
+  .agent .ttl{font-size:13px;font-weight:600;margin:0 0 9px;display:flex;align-items:center;gap:7px}
+  .agent .ttl .pill{font-size:11px;font-weight:500;color:var(--amber);background:var(--amber-bg);
+    padding:2px 8px;border-radius:20px}
+  .arow{display:flex;gap:9px;flex-wrap:wrap}
+  .arow input[type=text]{flex:1;min-width:180px;padding:9px 12px;border:1px solid var(--line2);
+    border-radius:9px;background:var(--bg);color:var(--ink);font-size:14px;font-family:inherit}
+  .arow input[type=text]:focus{outline:none;border-color:var(--rev)}
+  .btn{padding:9px 16px;border:none;border-radius:9px;background:var(--rev);color:#fff;
+    font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .btn:disabled{opacity:.55;cursor:default}
+  .status{font-size:12.5px;color:var(--ink2);margin-top:9px;min-height:18px}
+  .status.err{color:#c0392b}
+  @media(prefers-color-scheme:dark){.status.err{color:#e88}}
+  details.rationale{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+  details.rationale summary{font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink2)}
+  .rlist{margin-top:10px;font-size:12.5px;color:var(--ink2)}
+  .rlist .ri{display:flex;gap:8px;margin-bottom:5px}
+  .rlist .rk{flex:0 0 92px;color:var(--ink3)}
+  .rlist .rv{flex:1}
+  .srcs{margin-top:9px;font-size:12px}
+  .srcs a{color:var(--rev);text-decoration:none;margin-right:10px}
+  .warn{font-size:11.5px;color:var(--amber);background:var(--amber-bg);border-radius:8px;
+    padding:7px 10px;margin-top:11px}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:20px}
+  @media(min-width:860px){.grid{grid-template-columns:1fr 1fr;align-items:start}
+    .output{position:sticky;top:18px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px}
+  .group{margin-bottom:18px} .group:last-child{margin-bottom:0}
+  .ghead{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--ink3);
+    text-transform:uppercase;margin:0 0 10px;display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .seg{display:inline-flex;background:var(--track);border-radius:8px;padding:2px;margin-bottom:13px}
+  .seg button{border:none;background:none;padding:5px 12px;border-radius:6px;font-size:12.5px;
+    color:var(--ink2);cursor:pointer;font-family:inherit}
+  .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+  .hidden{display:none!important}
+  .row{margin-bottom:13px} .row:last-child{margin-bottom:0}
+  .rlab{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;margin-bottom:3px}
+  .rlab .vl{font-weight:600;font-variant-numeric:tabular-nums}
+  .rlab .vl small{color:var(--ink3);font-weight:400;margin-left:2px}
+  .rlab .vl.hot{color:var(--amber)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:3px;
+    background:var(--track);outline:none;margin:4px 0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;
+    background:var(--card);border:2px solid var(--accent,#6E62D6);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;
+    background:var(--card);border:2px solid var(--accent,#6E62D6);cursor:pointer}
+  .derived{font-size:12px;color:var(--ink3);margin-top:2px}
+
+  .bignums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .bn{border-radius:11px;padding:12px 13px}
+  .bn.rev{background:var(--rev-bg)} .bn.prof{background:var(--prof-bg)}
+  .bn .t{font-size:12px;font-weight:600}
+  .bn.rev .t{color:var(--rev-ink)} .bn.prof .t{color:var(--prof-ink)}
+  .bn .v{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+  .bn.rev .v{color:var(--rev-ink)} .bn.prof .v{color:var(--prof-ink)}
+  .bn .u{font-size:12px;font-weight:400;opacity:.7;margin-left:3px}
+  .gap{font-size:12.5px;color:var(--ink2);margin:-8px 0 16px;text-align:center}
+  .gap b{color:var(--amber)}
+  .ffhead{font-size:13px;font-weight:600;margin:4px 0 12px}
+  .ffrow{margin-bottom:16px}
+  .ffrl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+  .ffrl .nm{font-weight:600}
+  .ffrl .nm.rev{color:var(--rev)} .ffrl .nm.prof{color:var(--prof)}
+  .ffrl .rg{color:var(--ink3);font-variant-numeric:tabular-nums}
+  .ftrack{position:relative;height:26px;background:var(--track);border-radius:6px}
+  .fbar{position:absolute;top:4px;height:18px;border-radius:5px;opacity:.85}
+  .fbar.rev{background:var(--rev)} .fbar.prof{background:var(--prof)}
+  .fbase{position:absolute;top:0;width:2.5px;height:26px;background:var(--ink);border-radius:2px}
+  .fbase::after{content:attr(data-v);position:absolute;top:-17px;left:50%;transform:translateX(-50%);
+    font-size:10.5px;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .axis{position:relative;height:16px;margin-top:6px;border-top:1px solid var(--line)}
+  .tick{position:absolute;top:2px;transform:translateX(-50%);font-size:10.5px;color:var(--ink3);
+    font-variant-numeric:tabular-nums}
+  .legend{font-size:11.5px;color:var(--ink3);margin-top:10px;line-height:1.5}
+  .note{font-size:12px;color:var(--ink3);margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>市场空间估值器 · 研究 Agent</h1>
+  <p class="sub">输公司名 → 联网研究填参数 → 手动精修 · 收入腿/利润腿双重校验</p>
+
+  <!-- ===== AGENT ===== -->
+  <div class="agent">
+    <div class="ttl">🔎 研究 Agent<span class="pill">联网 · AI 估算</span></div>
+    <div class="arow">
+      <input type="text" id="company" placeholder="例如：宁德时代 / 拼多多 / NVIDIA" autocomplete="off">
+      <button class="btn" id="run">研究并填充</button>
+    </div>
+    <div class="status" id="status"></div>
+    <details class="rationale" id="rationale" style="display:none">
+      <summary>研究依据与来源</summary>
+      <div class="rlist" id="rlist"></div>
+      <div class="srcs" id="srcs"></div>
+    </details>
+    <div class="warn">参数为 AI 联网估算的<strong>起点</strong>，TAM / 市占率尤其要人工复核。填好后所有滑块仍可手动微调。</div>
+  </div>
+
+  <div class="grid">
+    <!-- ===== CONTROLS ===== -->
+    <div class="card controls">
+      <div class="group">
+        <div class="ghead"><span class="dot" style="background:var(--ink3)"></span>TAM 构建</div>
+        <div class="seg" id="seg">
+          <button data-mode="bu" class="on">自下而上</button>
+          <button data-mode="dir">直接输入 TAM</button>
+        </div>
+        <div class="row bu-only" style="--accent:#8a897f">
+          <div class="rlab"><span>总需求（满渗透潜在收入）</span><span class="vl" id="v_D">5,000<small>亿</small></span></div>
+          <input type="range" id="D" min="500" max="20000" step="100" value="5000"></div>
+        <div class="row bu-only" style="--accent:#8a897f">
+          <div class="rlab"><span>当前渗透率</span><span class="vl" id="v_pn0">20<small>%</small></span></div>
+          <input type="range" id="pn0" min="1" max="90" step="1" value="20"></div>
+        <div class="row bu-only" style="--accent:#8a897f">
+          <div class="rlab"><span>N 年后渗透率</span><span class="vl" id="v_pnN">40<small>%</small></span></div>
+          <input type="range" id="pnN" min="2" max="100" step="1" value="40"></div>
+        <div class="row dir-only hidden" style="--accent:#8a897f">
+          <div class="rlab"><span>TAM（N 年后市场总收入）</span><span class="vl" id="v_TAMd">2,000<small>亿</small></span></div>
+          <input type="range" id="TAMd" min="100" max="30000" step="100" value="2000"></div>
+        <div class="row dir-only hidden" style="--accent:#8a897f">
+          <div class="rlab"><span>当前 TAM<small style="color:var(--ink3)"> 选填,用于推算CAGR</small></span><span class="vl" id="v_TAM0">1,000<small>亿</small></span></div>
+          <input type="range" id="TAM0" min="50" max="30000" step="50" value="1000"></div>
+        <div class="row" style="--accent:#8a897f">
+          <div class="rlab"><span>预测年限 N</span><span class="vl" id="v_N">5<small>年</small></span></div>
+          <input type="range" id="N" min="3" max="10" step="1" value="5"></div>
+        <div class="derived" id="d_tam"></div>
+      </div>
+
+      <div class="group">
+        <div class="ghead"><span class="dot" style="background:var(--rev)"></span>收入腿（TAM×收入份额×净利率）</div>
+        <div class="row" style="--accent:#6E62D6">
+          <div class="rlab"><span>稳态收入市占率</span><span class="vl" id="v_sr">18<small>%</small></span></div>
+          <input type="range" id="sr" min="1" max="70" step="0.5" value="18"></div>
+        <div class="row" style="--accent:#6E62D6">
+          <div class="rlab"><span>公司稳态净利率</span><span class="vl" id="v_mg">15<small>%</small></span></div>
+          <input type="range" id="mg" min="1" max="45" step="0.5" value="15"></div>
+      </div>
+
+      <div class="group">
+        <div class="ghead"><span class="dot" style="background:var(--prof)"></span>利润腿（利润池×利润份额）</div>
+        <div class="row" style="--accent:#1D9E75">
+          <div class="rlab"><span>行业稳态利润率</span><span class="vl" id="v_im">10<small>%</small></span></div>
+          <input type="range" id="im" min="1" max="40" step="0.5" value="10"></div>
+        <div class="row" style="--accent:#1D9E75">
+          <div class="rlab"><span>稳态利润市占率<small style="color:var(--ink3)"> 龙头通常&gt;收入份额</small></span><span class="vl" id="v_sp">28<small>%</small></span></div>
+          <input type="range" id="sp" min="1" max="80" step="0.5" value="28"></div>
+      </div>
+
+      <div class="group">
+        <div class="ghead"><span class="dot" style="background:var(--amber)"></span>估值 · 折现 · 结构性溢价</div>
+        <div class="row" style="--accent:#BA7517">
+          <div class="rlab"><span>终值倍数 PE</span><span class="vl" id="v_pe">20<small>x</small></span></div>
+          <input type="range" id="pe" min="5" max="45" step="0.5" value="20"></div>
+        <div class="row" style="--accent:#BA7517">
+          <div class="rlab"><span>结构性溢价/折价<small style="color:var(--ink3)"> 护城河/定价权</small></span><span class="vl" id="v_pr">0<small>%</small></span></div>
+          <input type="range" id="pr" min="-30" max="60" step="1" value="0"></div>
+        <div class="row" style="--accent:#BA7517">
+          <div class="rlab"><span>折现率 r</span><span class="vl" id="v_r">12<small>%</small></span></div>
+          <input type="range" id="r" min="5" max="20" step="0.5" value="12"></div>
+        <div class="derived" id="d_disc"></div>
+      </div>
+
+      <div class="group">
+        <div class="ghead"><span class="dot" style="background:var(--ink3)"></span>情景幅度（同时摆动市占率与倍数）</div>
+        <div class="row" style="--accent:#8a897f">
+          <div class="rlab"><span>熊/牛偏移 ±</span><span class="vl" id="v_sw">25<small>%</small></span></div>
+          <input type="range" id="sw" min="0" max="45" step="1" value="25"></div>
+      </div>
+    </div>
+
+    <!-- ===== OUTPUT ===== -->
+    <div class="card output">
+      <div class="bignums">
+        <div class="bn rev"><div class="t">收入腿 · 当前合理估值</div><div class="v"><span id="o_rev">—</span><span class="u">亿</span></div></div>
+        <div class="bn prof"><div class="t">利润腿 · 当前合理估值</div><div class="v"><span id="o_prof">—</span><span class="u">亿</span></div></div>
+      </div>
+      <div class="gap" id="o_gap"></div>
+      <div class="ffhead">情景区间（球场图）</div>
+      <div class="ffrow">
+        <div class="ffrl"><span class="nm rev">收入腿</span><span class="rg" id="rg_rev">—</span></div>
+        <div class="ftrack"><div class="fbar rev" id="bar_rev"></div><div class="fbase" id="base_rev"></div></div>
+      </div>
+      <div class="ffrow">
+        <div class="ffrl"><span class="nm prof">利润腿</span><span class="rg" id="rg_prof">—</span></div>
+        <div class="ftrack"><div class="fbar prof" id="bar_prof"></div><div class="fbase" id="base_prof"></div></div>
+      </div>
+      <div class="axis" id="axis"></div>
+      <div class="legend">条形 = 熊→牛区间，竖线 = 基准。熊/牛通过同时摆动 <b style="color:var(--ink2)">市占率</b> 与 <b style="color:var(--ink2)">终值倍数</b> 得到。</div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var ids=["D","pn0","pnN","N","sr","mg","im","sp","pe","pr","r","sw"];
+  var el={}; ids.forEach(function(i){el[i]=document.getElementById(i)});
+  var TAMd=document.getElementById("TAMd"), TAM0=document.getElementById("TAM0");
+  var mode="bu";
+  var rLabels={D:"总需求",pn0:"当前渗透率",pnN:"未来渗透率",N:"年限",sr:"收入市占率",
+    mg:"公司净利率",im:"行业利润率",sp:"利润市占率",pe:"终值PE",pr:"结构性溢价",r:"折现率",sw:"情景幅度"};
+
+  function fmt(x){return isFinite(x)?Math.round(x).toLocaleString("en-US"):"—";}
+  function niceMax(x){if(x<=0)return 100;var p=Math.pow(10,Math.floor(Math.log10(x)));var n=x/p;
+    var m=n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10;return m*p;}
+
+  function calc(){
+    var D=+el.D.value,pn0=+el.pn0.value/100,pnN=+el.pnN.value/100,N=+el.N.value;
+    var sr=+el.sr.value/100,mg=+el.mg.value/100,im=+el.im.value/100,sp=+el.sp.value/100;
+    var pe=+el.pe.value,pr=+el.pr.value/100,r=+el.r.value/100,sw=+el.sw.value/100;
+    var TAMnd=+TAMd.value,TAM0v=+TAM0.value;
+
+    document.getElementById("v_D").innerHTML=fmt(D)+"<small>亿</small>";
+    document.getElementById("v_TAMd").innerHTML=fmt(TAMnd)+"<small>亿</small>";
+    document.getElementById("v_TAM0").innerHTML=fmt(TAM0v)+"<small>亿</small>";
+    document.getElementById("v_pn0").innerHTML=el.pn0.value+"<small>%</small>";
+    document.getElementById("v_pnN").innerHTML=el.pnN.value+"<small>%</small>";
+    document.getElementById("v_N").innerHTML=N+"<small>年</small>";
+    document.getElementById("v_sr").innerHTML=el.sr.value+"<small>%</small>";
+    document.getElementById("v_mg").innerHTML=el.mg.value+"<small>%</small>";
+    document.getElementById("v_im").innerHTML=el.im.value+"<small>%</small>";
+    document.getElementById("v_sp").innerHTML=el.sp.value+"<small>%</small>";
+    document.getElementById("v_pe").innerHTML=el.pe.value+"<small>x</small>";
+    document.getElementById("v_pr").innerHTML=(pr>=0?"+":"")+el.pr.value+"<small>%</small>";
+    document.getElementById("v_r").innerHTML=el.r.value+"<small>%</small>";
+    document.getElementById("v_sw").innerHTML="±"+el.sw.value+"<small>%</small>";
+
+    var disc=1/Math.pow(1+r,N), TAMn, cagrTxt;
+    if(mode==="dir"){
+      TAMn=TAMnd;
+      var cd=TAM0v>0?Math.pow(TAMn/TAM0v,1/N)-1:NaN;
+      cagrTxt=isFinite(cd)?"　|　隐含赛道 CAGR ≈ "+(cd*100).toFixed(1)+"%":"　（直接输入）";
+    }else{
+      TAMn=D*pnN;
+      var cb=pn0>0?Math.pow(pnN/pn0,1/N)-1:0;
+      cagrTxt="　|　隐含赛道 CAGR ≈ "+(cb*100).toFixed(1)+"%";
+    }
+    document.getElementById("d_tam").textContent="→ TAM(N年) = "+fmt(TAMn)+" 亿"+cagrTxt;
+    document.getElementById("d_disc").textContent="→ 折现因子 1/(1+r)^N ≈ "+disc.toFixed(3);
+
+    function leg(shareBase,marginOrPool,isProfit){
+      function val(share,peM){
+        var profit=isProfit?(TAMn*marginOrPool)*share:TAMn*share*marginOrPool;
+        return {pv:profit*peM*(1+pr)*disc,profit:profit};
+      }
+      var b=val(shareBase,pe),be=val(shareBase*(1-sw),pe*(1-sw)),bu=val(shareBase*(1+sw),pe*(1+sw));
+      return {bear:be.pv,base:b.pv,bull:bu.pv,profit:b.profit};
+    }
+    var R=leg(sr,mg,false),P=leg(sp,im,true);
+    document.getElementById("o_rev").textContent=fmt(R.base);
+    document.getElementById("o_prof").textContent=fmt(P.base);
+    var gap=(P.base-R.base)/((P.base+R.base)/2)*100;
+    document.getElementById("o_gap").innerHTML="两腿差异 <b>"+(gap>=0?"+":"")+gap.toFixed(0)+
+      "%</b>　·　未来利润：收入腿 "+fmt(R.profit)+" 亿 / 利润腿 "+fmt(P.profit)+" 亿";
+
+    var axMax=niceMax(Math.max(R.bull,P.bull)*1.05);
+    function place(bar,base,d,cls){
+      var b=document.getElementById(bar),bs=document.getElementById(base);
+      b.style.left=Math.max(0,d.bear/axMax*100)+"%";
+      b.style.width=Math.max(0.5,(d.bull-d.bear)/axMax*100)+"%";
+      bs.style.left=(d.base/axMax*100)+"%"; bs.setAttribute("data-v",fmt(d.base));
+      document.getElementById("rg_"+cls).textContent=fmt(d.bear)+" – "+fmt(d.bull)+" 亿";
+    }
+    place("bar_rev","base_rev",R,"rev"); place("bar_prof","base_prof",P,"prof");
+    var ax=document.getElementById("axis"); ax.innerHTML="";
+    for(var i=0;i<=4;i++){var t=document.createElement("div");t.className="tick";
+      t.style.left=(i*25)+"%";t.textContent=fmt(axMax*i/4);ax.appendChild(t);}
+    var lo=Math.min(R.bear,P.bear),hi=Math.max(R.bull,P.bull);
+    document.getElementById("note").innerHTML="综合区间约 <b style='color:var(--ink)'>"+fmt(lo)+" – "+fmt(hi)+
+      " 亿</b>。两腿接近 → 假设自洽；差距大 → 检查口径或利润率假设。";
+  }
+
+  // ===== apply researched params + flag changed sliders =====
+  function snap(elm,v){var st=+elm.step||1,mn=+elm.min,mx=+elm.max;
+    var s=Math.round(v/st)*st;return Math.min(mx,Math.max(mn,s));}
+  function applyParams(p){
+    ids.forEach(function(k){
+      if(p[k]==null||!el[k])return;
+      var v=+p[k]; if(isNaN(v))return;
+      if((k==="D"||k==="pe")&&v>+el[k].max){el[k].max=Math.ceil(v*1.3);}
+      el[k].value=snap(el[k],v);
+      var vl=document.getElementById("v_"+k); if(vl)vl.classList.add("hot");
+    });
+    var Dn=+el.D.value, p0=+el.pn0.value, pN=+el.pnN.value;
+    var tamN=Dn*pN/100, tam0=Dn*p0/100;
+    if(tamN>+TAMd.max)TAMd.max=Math.ceil(tamN*1.3);
+    if(tam0>+TAM0.max)TAM0.max=Math.ceil(tam0*1.3);
+    TAMd.value=snap(TAMd,tamN); TAM0.value=snap(TAM0,tam0);
+    setMode("bu");
+  }
+
+  // ===== the research agent: page -> Claude API + web_search -> JSON =====
+  var SYS=
+    "你是买方股票研究分析师。用户给出一家上市公司，你用 web_search 查找最新数据，"+
+    "估算‘未来态市场空间估值法’所需参数，并【只输出一个 JSON 对象】，不要任何解释、不要 markdown 代码块。"+
+    "金额单位统一为该公司报告货币的‘亿’。信息不足时用行业常识合理估计并在 rationale 标注‘估’。"+
+    "字段（数值均为纯数字）：company(字符串), currency(如 人民币亿/美元亿), "+
+    "params:{D:满渗透潜在市场收入(亿), pn0:当前渗透率%, pnN:N年后渗透率%, N:预测年限(3-10), "+
+    "sr:稳态收入市占率%, mg:公司稳态净利率%, im:行业稳态利润率%, sp:稳态利润市占率%(龙头常>收入份额), "+
+    "pe:终值PE倍数, pr:结构性溢价%(无特别优势填0), r:折现率%(按风险10-14), sw:情景幅度%(默认25)}, "+
+    "rationale:{对应每个param一句不超过15字的依据}, sources:[最多3条来源标题或网址]。";
+
+  var btn=document.getElementById("run"), inp=document.getElementById("company"),
+      st=document.getElementById("status");
+
+  function extractJSON(data){
+    var txt=(data.content||[]).filter(function(b){return b.type==="text";})
+      .map(function(b){return b.text;}).join("\n");
+    txt=txt.replace(/```json/gi,"").replace(/```/g,"");
+    var a=txt.indexOf("{"),b=txt.lastIndexOf("}");
+    if(a<0||b<0)throw new Error("未返回有效数据");
+    return JSON.parse(txt.slice(a,b+1));
+  }
+
+  async function run(){
+    var name=inp.value.trim();
+    if(!name){inp.focus();return;}
+    btn.disabled=true; st.className="status"; st.textContent="正在联网研究「"+name+"」…（约 20–40 秒）";
+    document.getElementById("rationale").style.display="none";
+    try{
+      // 改为调用本地后端 /api/research：后端持有 API key、调 Anthropic + web_search、
+      // 已抽取并 clamp 出 12 个参数，返回 {company,currency,params,rationale,sources,fit_warning}。
+      var res=await fetch("/api/research",{
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({company:name})
+      });
+      if(!res.ok){
+        var ej=await res.json().catch(function(){return {};});
+        throw new Error(ej.error||("请求失败 "+res.status));
+      }
+      var j=await res.json();
+      applyParams(j.params||{});
+      st.textContent="✓ 已填充「"+(j.company||name)+"」"+(j.currency?(" · 单位:"+j.currency):"")+"，滑块仍可手动微调";
+      // rationale
+      var rl=document.getElementById("rlist"); rl.innerHTML="";
+      var rat=j.rationale||{};
+      ids.forEach(function(k){ if(rat[k]){
+        var d=document.createElement("div"); d.className="ri";
+        d.innerHTML="<span class='rk'>"+rLabels[k]+"</span><span class='rv'>"+rat[k]+"</span>";
+        rl.appendChild(d);
+      }});
+      var sc=document.getElementById("srcs"); sc.innerHTML="";
+      (j.sources||[]).forEach(function(s){
+        var a=document.createElement(/^https?:/.test(s)?"a":"span");
+        if(a.tagName==="A"){a.href=s;a.target="_blank";a.textContent=s.replace(/^https?:\/\//,"").slice(0,42);}
+        else a.textContent="· "+s;
+        sc.appendChild(a);
+      });
+      document.getElementById("rationale").style.display="block";
+    }catch(e){
+      st.className="status err";
+      st.textContent="× "+(e.message||"研究失败")+"。可重试，或直接手动拖滑块。";
+    }finally{ btn.disabled=false; }
+  }
+
+  function setMode(m){
+    mode=m;
+    document.querySelectorAll("#seg button").forEach(function(b){b.classList.toggle("on",b.dataset.mode===m);});
+    document.querySelectorAll(".bu-only").forEach(function(n){n.classList.toggle("hidden",m!=="bu");});
+    document.querySelectorAll(".dir-only").forEach(function(n){n.classList.toggle("hidden",m!=="dir");});
+    calc();
+  }
+  document.querySelectorAll("#seg button").forEach(function(b){
+    b.addEventListener("click",function(){setMode(b.dataset.mode);});
+  });
+  [TAMd,TAM0].forEach(function(e){e.addEventListener("input",function(){
+    var vl=document.getElementById("v_"+e.id); if(vl)vl.classList.remove("hot"); calc();
+  });});
+
+  btn.addEventListener("click",run);
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter")run();});
+  ids.forEach(function(i){el[i].addEventListener("input",function(){
+    var vl=document.getElementById("v_"+i); if(vl)vl.classList.remove("hot"); calc();
+  });});
+  calc();
+})();
+</script>
+</body>
+</html>
